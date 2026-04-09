@@ -445,6 +445,17 @@
   gap: 8px;
   margin-bottom: 4px;
   padding: 4px 0;
+  transition: all 0.2s;
+}
+
+.le-log-line:hover {
+  background: rgba(57, 255, 20, 0.05);
+}
+
+.le-log-line--selected {
+  background: rgba(57, 255, 20, 0.15) !important;
+  border-left: 3px solid #39ff14;
+  padding-left: 8px;
 }
 
 .le-log-time {
@@ -582,8 +593,15 @@
   color: #000;
 }
 
-.le-btn--danger:hover {
+.le-btn--danger:hover:not(:disabled) {
   background: #ff5555;
+}
+
+.le-btn--danger:disabled {
+  background: #555;
+  color: #888;
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .le-btn--secondary {

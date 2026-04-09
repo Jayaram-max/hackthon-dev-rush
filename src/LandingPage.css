@@ -786,3 +786,139 @@ body {
     bottom: 20px;
   }
 }
+
+/* ── Launch Command Terminal ── */
+.cg-launch-command {
+  padding: 120px 0;
+  position: relative;
+  background: linear-gradient(180deg, var(--bg-color) 0%, #0a0a0a 100%);
+}
+
+.cg-terminal {
+  background: var(--panel-bg);
+  border: 1px solid rgba(57, 255, 20, 0.2);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(57, 255, 20, 0.1);
+  margin-top: 40px;
+}
+
+.cg-terminal-header {
+  background: rgba(57, 255, 20, 0.05);
+  border-bottom: 1px solid rgba(57, 255, 20, 0.2);
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.cg-terminal-dots {
+  display: flex;
+  gap: 8px;
+}
+
+.cg-terminal-dots span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(57, 255, 20, 0.3);
+}
+
+.cg-terminal-dots span:nth-child(1) {
+  background: #ff5f56;
+}
+
+.cg-terminal-dots span:nth-child(2) {
+  background: #ffbd2e;
+}
+
+.cg-terminal-dots span:nth-child(3) {
+  background: var(--accent-green);
+}
+
+.cg-terminal-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-green);
+  font-family: 'Courier New', monospace;
+}
+
+.cg-terminal-body {
+  padding: 30px;
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.8;
+  min-height: 300px;
+}
+
+.cg-terminal-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.cg-terminal-prompt {
+  color: var(--accent-green);
+  font-weight: bold;
+  font-size: 16px;
+}
+
+.cg-terminal-text {
+  color: var(--text-main);
+}
+
+.cg-terminal-input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-main);
+  font-family: 'Courier New', monospace;
+  font-size: 14px;
+  caret-color: var(--accent-green);
+}
+
+.cg-terminal-input::placeholder {
+  color: var(--text-muted);
+}
+
+.cg-terminal-output {
+  margin-left: 28px;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+.cg-terminal-output div {
+  margin-bottom: 6px;
+}
+
+.cg-terminal-footer {
+  padding: 20px 30px;
+  border-top: 1px solid rgba(57, 255, 20, 0.1);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cg-btn-terminal {
+  background: var(--accent-green);
+  color: var(--bg-color);
+  border: none;
+  padding: 12px 32px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  border-radius: 6px;
+  font-family: var(--font-family);
+  transition: all 0.3s ease;
+}
+
+.cg-btn-terminal:hover {
+  background: #2ee00f;
+}
+
+.cg-btn-terminal:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

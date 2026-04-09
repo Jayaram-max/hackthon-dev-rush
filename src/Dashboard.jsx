@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react'
 import './Dashboard.css'
+import api from './services/api'
 
 const NAV_ITEMS = [
   { label: 'Dashboard', icon: '⊞', active: true },
@@ -137,10 +139,17 @@ function HeroCard({ onNavigate }) {
   )
 }
 
-function StatsGrid() {
+function StatsGrid({ stats }) {
+  const statsData = [
+    { icon: '◎', label: 'Total Attacks', value: stats.total_attacks || 0, badge: stats.auto_attack_enabled ? 'AUTO' : '', badgeType: 'green' },
+    { icon: '⊘', label: 'Active Threats', value: stats.active_threats || 0, badge: stats.risk_level === 'critical' ? 'CRITICAL' : stats.risk_level?.toUpperCase() || '', badgeType: stats.risk_level === 'critical' ? 'red' : 'cyan' },
+    { icon: '▣', label: 'Blocked IPs', value: stats.blocked_ips_count || 0, badge: stats.system_status?.toUpperCase() || '', badgeType: 'cyan' },
+    { icon: '❖', label: 'Risk Score', value: stats.risk_score || 0, badge: '', badgeType: '' },
+  ]
+
   return (
     <div className="db-stats-grid">
-      {STATS.map((s, i) => (
+      {statsData.map((s, i) => (
         <div key={i} className="db-stat-card">
           <div className="db-stat-header">
             <div className="db-stat-icon">{s.icon}</div>
@@ -216,7 +225,7 @@ function ThreatVectors() {
   )
 }
 
-function TerminalLogs() {
+function TerminalLogs({ logs }) {
   return (
     <div className="db-terminal">
       <div className="db-terminal-header">
@@ -235,16 +244,31 @@ function TerminalLogs() {
         <span className="db-terminal-status">ACTIVE STREAMS</span>
       </div>
       <div className="db-terminal-body">
-        {LOG_ENTRIES.map((log, i) => (
-          <div key={i} className={`db-log-line ${log.highlight ? 'db-log-line--highlight' : ''}`}>
-            <span className="db-log-time">[{log.time}]</span>
-            <span className={`db-log-type db-log-type--${log.typeClass}`}>{log.type}:</span>
-            <span className="db-log-msg">{log.msg}</span>
+        {logs.length === 0 ? (
+          <div className="db-log-line">
+            <span className="db-log-time">[--:--:--]</span>
+            <span className="db-log-type db-log-type--info">INFO:</span>
+            <span className="db-log-msg">Waiting for system events...</span>
           </div>
-        ))}
+        ) : (
+          logs.slice(-10).map((log, i) => {
+            const typeClass = log.severity === 'critical' ? 'critical' : 
+                            log.severity === 'high' ? 'alert' :
+                            log.severity === 'warning' ? 'action' : 'info'
+            const typeLabel = log.attack_type?.toUpperCase() || 'INFO'
+            
+            return (
+              <div key={i} className={`db-log-line ${log.severity === 'critical' ? 'db-log-line--highlight' : ''}`}>
+                <span className="db-log-time">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
+                <span className={`db-log-type db-log-type--${typeClass}`}>{typeLabel}:</span>
+                <span className="db-log-msg">{log.message}</span>
+              </div>
+            )
+          })
+        )}
         <div className="db-log-line">
-          <span className="db-log-time">[10:04:05]</span>
-          <span className="db-log-msg">Waiting for system interrupt...<span className="db-log-cursor">█</span></span>
+          <span className="db-log-time">[{new Date().toLocaleTimeString()}]</span>
+          <span className="db-log-msg">Monitoring system...<span className="db-log-cursor">█</span></span>
         </div>
       </div>
     </div>
@@ -252,6 +276,31 @@ function TerminalLogs() {
 }
 
 export default function Dashboard({ onBack, onNavigate }) {
+  const [stats, setStats] = useState({})
+  const [logs, setLogs] = useState([])
+
+  useEffect(() => {
+    fetchData()
+    
+    // Auto-refresh every 3 seconds
+    const interval = setInterval(fetchData, 3000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const fetchData = async () => {
+    try {
+      const [statsData, logsData] = await Promise.all([
+        api.getDashboardStats(),
+        api.getRecentLogs(20)
+      ])
+      
+      setStats(statsData)
+      setLogs(logsData.logs || [])
+    } catch (error) {
+      console.error('Failed to fetch dashboard data:', error)
+    }
+  }
+
   return (
     <div className="db-root">
       <Sidebar onBack={onBack} onNavigate={onNavigate} />
@@ -259,12 +308,12 @@ export default function Dashboard({ onBack, onNavigate }) {
         <TopBar />
         <div className="db-content">
           <HeroCard onNavigate={onNavigate} />
-          <StatsGrid />
+          <StatsGrid stats={stats} />
           <div className="db-charts-row">
             <AttackFrequencyChart />
             <ThreatVectors />
           </div>
-          <TerminalLogs />
+          <TerminalLogs logs={logs} />
         </div>
       </main>
     </div>

@@ -897,12 +897,493 @@ function Footer() {
   )
 }
 
+function LaunchCommand({ onLaunch }) {
+  const [command, setCommand] = useState('')
+  const [isExecuting, setIsExecuting] = useState(false)
+  const [commandHistory, setCommandHistory] = useState([])
+  const [showError, setShowError] = useState(false)
+  const [cursorBlink, setCursorBlink] = useState(true)
+
+  // Cursor blink effect
+  useState(() => {
+    const interval = setInterval(() => {
+      setCursorBlink(prev => !prev)
+    }, 530)
+    return () => clearInterval(interval)
+  }, [])
+
+  const validCommands = ['launch', 'start', 'deploy', 'init', 'run', 'execute']
+
+  const handleExecute = () => {
+    if (!command.trim()) return
+
+    const cmd = command.toLowerCase().trim()
+    const isValid = validCommands.some(validCmd => cmd.includes(validCmd))
+
+    if (isValid) {
+      setCommandHistory(prev => [...prev, { cmd: command, success: true }])
+      setIsExecuting(true)
+      setShowError(false)
+      
+      setTimeout(() => {
+        onLaunch()
+      }, 2000)
+    } else {
+      setCommandHistory(prev => [...prev, { cmd: command, success: false }])
+      setShowError(true)
+      setTimeout(() => setShowError(false), 3000)
+    }
+    
+    setCommand('')
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleExecute()
+    } else if (e.key === 'Tab') {
+      e.preventDefault()
+      setCommand('launch')
+    }
+  }
+
+  return (
+    <motion.section 
+      className="cg-launch-command"
+      initial={{ opacity: 0 }}
+      whileInView={{ opacity: 1 }}
+      viewport={{ once: true, margin: "-100px" }}
+      transition={{ duration: 0.8 }}
+    >
+      <motion.div 
+        className="cg-launch-bg"
+        animate={{ 
+          opacity: [0.03, 0.06, 0.03],
+          scale: [1, 1.05, 1]
+        }}
+        transition={{ 
+          duration: 8,
+          repeat: Infinity,
+          ease: "easeInOut"
+        }}
+      />
+      <div className="cg-container">
+        <motion.div 
+          className="cg-eyebrow"
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.6 }}
+        >
+          <motion.span
+            animate={{ opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          >
+            ●
+          </motion.span>
+          COMMAND LINE INTERFACE
+        </motion.div>
+        <motion.h2
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.2, duration: 0.8 }}
+        >
+          Execute Launch Sequence
+        </motion.h2>
+        <motion.p
+          style={{ 
+            color: 'var(--text-muted)', 
+            fontSize: '14px', 
+            marginTop: '12px',
+            textAlign: 'center'
+          }}
+          initial={{ opacity: 0 }}
+          whileInView={{ opacity: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.3, duration: 0.6 }}
+        >
+          Type commands: launch | start | deploy | init | run | execute
+        </motion.p>
+        <motion.div 
+          className="cg-terminal"
+          initial={{ opacity: 0, y: 50, scale: 0.95 }}
+          whileInView={{ opacity: 1, y: 0, scale: 1 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.4, duration: 0.8, type: "spring", stiffness: 100 }}
+          whileHover={{ 
+            boxShadow: "0 20px 60px rgba(0, 0, 0, 0.5), 0 0 60px rgba(57, 255, 20, 0.15)"
+          }}
+        >
+          <motion.div 
+            className="cg-terminal-header"
+            initial={{ opacity: 0, y: -10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.6, duration: 0.5 }}
+          >
+            <div className="cg-terminal-dots">
+              <motion.span
+                whileHover={{ scale: 1.3 }}
+                whileTap={{ scale: 0.9 }}
+              />
+              <motion.span
+                whileHover={{ scale: 1.3 }}
+                whileTap={{ scale: 0.9 }}
+              />
+              <motion.span
+                whileHover={{ scale: 1.3 }}
+                whileTap={{ scale: 0.9 }}
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              />
+            </div>
+            <motion.div 
+              className="cg-terminal-title"
+              animate={{ opacity: [0.7, 1, 0.7] }}
+              transition={{ duration: 3, repeat: Infinity }}
+            >
+              sentinel@guardian-ai:~$
+            </motion.div>
+          </motion.div>
+          <div className="cg-terminal-body">
+            <motion.div 
+              className="cg-terminal-line"
+              initial={{ opacity: 0, x: -20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.7, duration: 0.5 }}
+            >
+              <span className="cg-terminal-prompt">$</span>
+              <motion.span 
+                className="cg-terminal-text"
+                initial={{ opacity: 0 }}
+                whileInView={{ opacity: 1 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.8, duration: 0.5 }}
+              >
+                ./sentinel --status
+              </motion.span>
+            </motion.div>
+            <div className="cg-terminal-output">
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: 0.9, duration: 0.5 }}
+              >
+                System Status: <motion.span 
+                  style={{ color: 'var(--accent-green)' }}
+                  animate={{ opacity: [0.7, 1, 0.7] }}
+                  transition={{ duration: 2, repeat: Infinity }}
+                >
+                  READY
+                </motion.span>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: 1, duration: 0.5 }}
+              >
+                Threat Level: <span style={{ color: 'var(--accent-green)' }}>MINIMAL</span>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: 1.1, duration: 0.5 }}
+              >
+                Defense Grid: <span style={{ color: 'var(--accent-green)' }}>ONLINE</span>
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, x: -10 }}
+                whileInView={{ opacity: 1, x: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: 1.2, duration: 0.5 }}
+              >
+                Neural Network: <span style={{ color: 'var(--accent-green)' }}>ACTIVE</span>
+              </motion.div>
+            </div>
+
+            {/* Command History */}
+            <AnimatePresence>
+              {commandHistory.map((item, i) => (
+                <motion.div
+                  key={i}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.3 }}
+                  style={{ marginTop: '16px' }}
+                >
+                  <div className="cg-terminal-line">
+                    <span className="cg-terminal-prompt">$</span>
+                    <span className="cg-terminal-text">{item.cmd}</span>
+                  </div>
+                  <div className="cg-terminal-output">
+                    {item.success ? (
+                      <motion.div 
+                        style={{ color: 'var(--accent-green)' }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                      >
+                        ✓ Command accepted
+                      </motion.div>
+                    ) : (
+                      <motion.div 
+                        style={{ color: '#ff5f56' }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                      >
+                        ✗ Invalid command. Try: launch, start, deploy
+                      </motion.div>
+                    )}
+                  </div>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+
+            {/* Current Input Line */}
+            <motion.div 
+              className="cg-terminal-line" 
+              style={{ marginTop: '20px' }}
+              initial={{ opacity: 0 }}
+              whileInView={{ opacity: 1 }}
+              viewport={{ once: true }}
+              transition={{ delay: 1.3, duration: 0.5 }}
+            >
+              <motion.span 
+                className="cg-terminal-prompt"
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 1.5, repeat: Infinity }}
+              >
+                $
+              </motion.span>
+              <div style={{ position: 'relative', flex: 1, display: 'flex', alignItems: 'center' }}>
+                <motion.input
+                  type="text"
+                  className="cg-terminal-input"
+                  placeholder="Type command and press Enter..."
+                  value={command}
+                  onChange={(e) => setCommand(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  disabled={isExecuting}
+                  whileFocus={{ scale: 1.01 }}
+                  transition={{ type: "spring", stiffness: 300 }}
+                />
+                {!command && cursorBlink && (
+                  <motion.span
+                    style={{
+                      position: 'absolute',
+                      left: '2px',
+                      width: '8px',
+                      height: '16px',
+                      background: 'var(--accent-green)',
+                      opacity: 0.7
+                    }}
+                    animate={{ opacity: [0, 0.7, 0] }}
+                    transition={{ duration: 1, repeat: Infinity }}
+                  />
+                )}
+              </div>
+            </motion.div>
+
+            {/* Execution Animation */}
+            <AnimatePresence>
+              {isExecuting && (
+                <motion.div 
+                  className="cg-terminal-output"
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <motion.div
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.1 }}
+                  >
+                    <motion.span
+                      animate={{ opacity: [0.5, 1, 0.5] }}
+                      transition={{ duration: 0.8, repeat: Infinity }}
+                    >
+                      [●●●]
+                    </motion.span>
+                    {' '}Initializing Kinetic Sentinel...
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.4 }}
+                  >
+                    <motion.span
+                      animate={{ opacity: [0.5, 1, 0.5] }}
+                      transition={{ duration: 0.8, repeat: Infinity }}
+                    >
+                      [●●●]
+                    </motion.span>
+                    {' '}Loading defense protocols...
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, x: -10 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.8 }}
+                  >
+                    <motion.span
+                      animate={{ opacity: [0.5, 1, 0.5] }}
+                      transition={{ duration: 0.8, repeat: Infinity }}
+                    >
+                      [●●●]
+                    </motion.span>
+                    {' '}Establishing secure connection...
+                  </motion.div>
+                  <motion.div 
+                    style={{ color: 'var(--accent-green)' }}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 1.2, type: "spring" }}
+                  >
+                    ✓ Launch sequence initiated - Redirecting...
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Error Message */}
+            <AnimatePresence>
+              {showError && (
+                <motion.div 
+                  className="cg-terminal-output"
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.3 }}
+                  style={{ color: '#ff5f56', marginTop: '12px' }}
+                >
+                  <motion.div
+                    animate={{ x: [-2, 2, -2, 2, 0] }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    ⚠ Invalid command. Valid commands: launch, start, deploy, init, run, execute
+                  </motion.div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+          <motion.div 
+            className="cg-terminal-footer"
+            initial={{ opacity: 0, y: 10 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 1.4, duration: 0.5 }}
+          >
+            <motion.div style={{ fontSize: '11px', color: 'var(--text-muted)', marginRight: 'auto' }}>
+              <motion.span
+                animate={{ opacity: [0.5, 1, 0.5] }}
+                transition={{ duration: 2, repeat: Infinity }}
+              >
+                TIP:
+              </motion.span>
+              {' '}Press TAB for autocomplete
+            </motion.div>
+            <motion.button 
+              onClick={() => {
+                setIsExecuting(true)
+                setTimeout(() => onLaunch(), 2000)
+              }}
+              className="cg-btn-terminal"
+              whileHover={{ 
+                scale: 1.05, 
+                boxShadow: "0 0 25px rgba(57, 255, 20, 0.6)",
+                y: -2
+              }}
+              whileTap={{ scale: 0.95 }}
+              disabled={isExecuting}
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 1.5, type: "spring", stiffness: 200 }}
+            >
+              <motion.span
+                animate={isExecuting ? { 
+                  rotate: 360,
+                  transition: { duration: 1, repeat: Infinity, ease: "linear" }
+                } : {}}
+              >
+                {isExecuting ? '⟳' : '→'}
+              </motion.span>
+              {' '}
+              {isExecuting ? 'LAUNCHING...' : 'QUICK LAUNCH'}
+            </motion.button>
+          </motion.div>
+        </motion.div>
+
+        {/* Additional Info Cards */}
+        <motion.div 
+          style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', 
+            gap: '20px', 
+            marginTop: '40px' 
+          }}
+          initial={{ opacity: 0, y: 30 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ delay: 0.6, duration: 0.8 }}
+        >
+          {[
+            { icon: '⚡', title: 'Instant Deploy', desc: 'Launch in milliseconds' },
+            { icon: '🛡️', title: 'Secure Access', desc: 'End-to-end encryption' },
+            { icon: '🎯', title: 'Zero Config', desc: 'Ready out of the box' }
+          ].map((item, i) => (
+            <motion.div
+              key={i}
+              style={{
+                background: 'rgba(57, 255, 20, 0.03)',
+                border: '1px solid rgba(57, 255, 20, 0.1)',
+                borderRadius: '8px',
+                padding: '20px',
+                textAlign: 'center'
+              }}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.8 + i * 0.1, duration: 0.5 }}
+              whileHover={{ 
+                y: -5,
+                borderColor: 'rgba(57, 255, 20, 0.3)',
+                boxShadow: '0 10px 30px rgba(57, 255, 20, 0.1)',
+                transition: { type: "spring", stiffness: 300 }
+              }}
+            >
+              <motion.div 
+                style={{ fontSize: '32px', marginBottom: '12px' }}
+                whileHover={{ scale: 1.2, rotate: 10 }}
+                transition={{ type: "spring", stiffness: 400 }}
+              >
+                {item.icon}
+              </motion.div>
+              <div style={{ fontSize: '14px', fontWeight: '600', marginBottom: '6px' }}>
+                {item.title}
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                {item.desc}
+              </div>
+            </motion.div>
+          ))}
+        </motion.div>
+      </div>
+    </motion.section>
+  )
+}
+
 export default function LandingPage({ onLaunch, authComponents }) {
   return (
     <div className="cg-root">
       <Navbar onLaunch={onLaunch} authComponents={authComponents} />
       <Hero onLaunch={onLaunch} authComponents={authComponents} />
       <Features />
+      <LaunchCommand onLaunch={onLaunch} />
       <MissionControl />
       <Stats />
       <CTA onLaunch={onLaunch} />

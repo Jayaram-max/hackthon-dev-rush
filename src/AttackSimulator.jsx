@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react'
 import './AttackSimulator.css'
+import api from './services/api'
 
 function Sidebar({ onBack, onNavigate }) {
   return (
@@ -75,7 +77,14 @@ function PageTitle() {
   )
 }
 
-function Configuration() {
+function Configuration({ onAttackRun, isRunning, autoMode, onToggleAutoMode }) {
+  const [selectedAttack, setSelectedAttack] = useState('sql-injection')
+  const [targetIP, setTargetIP] = useState('192.168.1.105')
+
+  const handleRunAttack = async () => {
+    await onAttackRun(selectedAttack)
+  }
+
   return (
     <div className="as-config">
       <div className="as-section-header">
@@ -85,51 +94,69 @@ function Configuration() {
       
       <div className="as-form-group">
         <label>VECTOR TYPE</label>
-        <select className="as-select">
-          <option>SQL Injection (Blind)</option>
-          <option>XSS Attack</option>
-          <option>DDoS Simulation</option>
-          <option>Ransomware Pattern</option>
+        <select 
+          className="as-select"
+          value={selectedAttack}
+          onChange={(e) => setSelectedAttack(e.target.value)}
+          disabled={isRunning || autoMode}
+        >
+          <option value="sql-injection">SQL Injection (Blind)</option>
+          <option value="xss">XSS Attack</option>
+          <option value="ddos">DDoS Simulation</option>
+          <option value="brute-force">Brute Force Attack</option>
+          <option value="port-scan">Port Scan</option>
         </select>
       </div>
 
       <div className="as-form-group">
         <label>TARGET NODE</label>
         <div className="as-input-group">
-          <input type="text" value="192.168.1.105" readOnly />
+          <input 
+            type="text" 
+            value={targetIP} 
+            onChange={(e) => setTargetIP(e.target.value)}
+            disabled={isRunning || autoMode}
+          />
           <button className="as-input-btn">⊡</button>
         </div>
       </div>
 
-      <button className="as-btn as-btn--danger">
-        ⚡ RUN ATTACK
+      <button 
+        className="as-btn as-btn--danger"
+        onClick={handleRunAttack}
+        disabled={isRunning || autoMode}
+      >
+        {isRunning ? '⚡ RUNNING...' : '⚡ RUN ATTACK'}
       </button>
       
-      <button className="as-btn as-btn--secondary">
-        🔄 AUTO MODE
+      <button 
+        className={`as-btn ${autoMode ? 'as-btn--danger' : 'as-btn--secondary'}`}
+        onClick={onToggleAutoMode}
+      >
+        {autoMode ? '🔴 STOP AUTO MODE' : '🔄 AUTO MODE'}
       </button>
     </div>
   )
 }
 
-function ExecutionLog() {
-  const logs = [
-    { time: '14:02:11', type: 'info', msg: 'Initializing simulation kernel...' },
-    { time: '14:02:12', type: 'info', msg: 'Scanning subnet 192.168.x.x for vulnerabilities.' },
-    { time: '14:02:13', type: 'error', msg: 'Target identified: DB-SERVER-PROD-03' },
-    { time: '14:02:18', type: 'info', msg: 'Awaiting manual vector confirmation.' }
-  ]
-
+function ExecutionLog({ logs }) {
   return (
     <div className="as-log">
       <div className="as-section-header">EXECUTION LOG</div>
       <div className="as-log-content">
-        {logs.map((log, i) => (
-          <div key={i} className={`as-log-line as-log-line--${log.type}`}>
-            <span className="as-log-time">[{log.time}]</span>
-            <span className="as-log-msg">{log.msg}</span>
+        {logs.length === 0 ? (
+          <div className="as-log-line as-log-line--info">
+            <span className="as-log-time">[--:--:--]</span>
+            <span className="as-log-msg">Awaiting attack simulation...</span>
           </div>
-        ))}
+        ) : (
+          logs.slice(-10).reverse().map((log, i) => (
+            <div key={i} className={`as-log-line as-log-line--${log.severity || 'info'}`}>
+              <span className="as-log-time">[{new Date(log.timestamp).toLocaleTimeString()}]</span>
+              <span className="as-log-msg">{log.message}</span>
+            </div>
+          ))
+        )}
       </div>
     </div>
   )
@@ -226,20 +253,20 @@ function ThreatIntelligence() {
   )
 }
 
-function StatsBar() {
+function StatsBar({ stats }) {
   return (
     <div className="as-stats">
       <div className="as-stat">
-        <div className="as-stat-label">SUCCESSFUL TESTS</div>
-        <div className="as-stat-value">1,248</div>
+        <div className="as-stat-label">TOTAL ATTACKS</div>
+        <div className="as-stat-value">{stats.total_attacks || 0}</div>
       </div>
       <div className="as-stat as-stat--danger">
-        <div className="as-stat-label">FAILED BREACHES</div>
-        <div className="as-stat-value">14</div>
+        <div className="as-stat-label">ACTIVE THREATS</div>
+        <div className="as-stat-value">{stats.active_threats || 0}</div>
       </div>
       <div className="as-stat">
-        <div className="as-stat-label">NETWORK LATENCY</div>
-        <div className="as-stat-value">12ms</div>
+        <div className="as-stat-label">BLOCKED IPs</div>
+        <div className="as-stat-value">{stats.blocked_ips_count || 0}</div>
       </div>
     </div>
   )
@@ -266,6 +293,79 @@ function Footer() {
 }
 
 export default function AttackSimulator({ onBack, onNavigate }) {
+  const [logs, setLogs] = useState([])
+  const [stats, setStats] = useState({})
+  const [isRunning, setIsRunning] = useState(false)
+  const [autoMode, setAutoMode] = useState(false)
+
+  // Fetch initial data
+  useEffect(() => {
+    fetchLogs()
+    fetchStats()
+    
+    // Poll for updates every 3 seconds
+    const interval = setInterval(() => {
+      fetchLogs()
+      fetchStats()
+    }, 3000)
+    
+    return () => clearInterval(interval)
+  }, [])
+
+  const fetchLogs = async () => {
+    try {
+      const data = await api.getRecentLogs(20)
+      setLogs(data.logs || [])
+    } catch (error) {
+      console.error('Failed to fetch logs:', error)
+    }
+  }
+
+  const fetchStats = async () => {
+    try {
+      const data = await api.getDashboardStats()
+      setStats(data)
+    } catch (error) {
+      console.error('Failed to fetch stats:', error)
+    }
+  }
+
+  const handleRunAttack = async (attackType) => {
+    setIsRunning(true)
+    try {
+      const result = await api.simulateAttack(attackType)
+      console.log('Attack simulated:', result)
+      
+      // Refresh logs and stats immediately
+      await fetchLogs()
+      await fetchStats()
+      
+      // Show success notification
+      alert(`✅ Attack Simulated!\n\nType: ${result.attack_type}\nIP: ${result.ip_address}\nMessage: ${result.message}`)
+    } catch (error) {
+      console.error('Attack simulation failed:', error)
+      alert('❌ Attack simulation failed. Make sure the backend is running.')
+    } finally {
+      setIsRunning(false)
+    }
+  }
+
+  const handleToggleAutoMode = async () => {
+    try {
+      const newMode = !autoMode
+      const result = await api.toggleAutoMode(newMode)
+      setAutoMode(newMode)
+      
+      alert(newMode ? 
+        '🔴 Auto-attack mode ENABLED! Attacks will be generated automatically.' : 
+        '🟢 Auto-attack mode DISABLED.'
+      )
+    } catch (error) {
+      console.error('Failed to toggle auto mode:', error)
+      alert('❌ Failed to toggle auto mode. Make sure the backend is running.')
+    }
+  }
+
   return (
     <div className="as-root">
       <Sidebar onBack={onBack} onNavigate={onNavigate} />
@@ -275,13 +375,18 @@ export default function AttackSimulator({ onBack, onNavigate }) {
         
         <div className="as-content">
           <div className="as-left">
-            <Configuration />
-            <ExecutionLog />
+            <Configuration 
+              onAttackRun={handleRunAttack}
+              isRunning={isRunning}
+              autoMode={autoMode}
+              onToggleAutoMode={handleToggleAutoMode}
+            />
+            <ExecutionLog logs={logs} />
           </div>
           
           <div className="as-center">
             <ThreatVector />
-            <StatsBar />
+            <StatsBar stats={stats} />
           </div>
 
           <div className="as-right">

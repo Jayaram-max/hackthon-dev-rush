@@ -1,18 +1,6 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import './LogsEvents.css'
-
-const LOGS = [
-  { time: '2023-10-27 14:22:01', type: 'INFO', msg: 'Network scanner initialized on VLAN-04: Scanning 254 active hosts.' },
-  { time: '2023-10-27 14:22:05', type: 'SYSTEM', msg: 'Background backup task COMPLETED (Archive: BAK_f72_50c.gz)' },
-  { time: '2023-10-27 14:23:12', type: 'CRITICAL', msg: 'Unauthorized access attempt detected from IP 192.168.1.104 via SSH. Protocol: BRUTEFORCE_ATTACK. RECIPIENT DETECTED.' },
-  { time: '2023-10-27 14:23:45', type: 'WARNING', msg: 'Disk usage on /var/log exceeds 85%. Automated cleanup scheduled.' },
-  { time: '2023-10-27 14:24:00', type: 'INFO', msg: 'Heuristic Engine updated: Database signature v1.0.88-BETA.' },
-  { time: '2023-10-27 14:25:31', type: 'CRITICAL', msg: 'Ransomware signature match found: Trojan.JS.Agent.nqz in /tmp/installer.sh.js' },
-  { time: '2023-10-27 14:25:05', type: 'INFO', msg: 'Process 4418 terminated by Guardian AI Defensive protocols.' },
-  { time: '2023-10-27 14:29:18', type: 'INFO', msg: 'Port 22 closed temporarily for ingress isolation.' },
-  { time: '2023-10-27 14:28:38', type: 'SYSTEM', msg: 'Auto-scaling group: SPIN_NODE_00 triggered by high compute demand.' },
-  { time: '2023-10-27 14:27:11', type: 'INFO', msg: 'User \'sysadmin_01\' logged out from terminal session.' }
-]
+import api from './services/api'
 
 function Sidebar({ onBack, onNavigate }) {
   return (
@@ -87,27 +75,35 @@ function PageTitle() {
   )
 }
 
-function StatsBar() {
+function StatsBar({ stats }) {
   return (
     <div className="le-stats">
       <div className="le-stat">
         <div className="le-stat-label">TOTAL EVENTS TODAY</div>
-        <div className="le-stat-value">142,892</div>
+        <div className="le-stat-value">{stats.total_attacks || 0}</div>
       </div>
       <div className="le-stat">
         <div className="le-stat-label">CRITICAL ALERTS</div>
-        <div className="le-stat-value le-stat-value--danger">12</div>
+        <div className="le-stat-value le-stat-value--danger">{stats.active_threats || 0}</div>
       </div>
       <div className="le-stat">
-        <div className="le-stat-label">SYSTEM UPTIME</div>
-        <div className="le-stat-value">99.98%</div>
+        <div className="le-stat-label">BLOCKED IPs</div>
+        <div className="le-stat-value">{stats.blocked_ips_count || 0}</div>
       </div>
     </div>
   )
 }
 
-function LogsPanel() {
+function LogsPanel({ logs, onClearLogs, onSelectLog, selectedLog }) {
   const [filter, setFilter] = useState('ALL SEVERITIES')
+  
+  const filteredLogs = logs.filter(log => {
+    if (filter === 'ALL SEVERITIES') return true
+    if (filter === 'CRITICAL') return log.severity === 'critical'
+    if (filter === 'WARNING') return log.severity === 'warning' || log.severity === 'high'
+    if (filter === 'INFO') return log.severity === 'info'
+    return true
+  })
   
   return (
     <div className="le-logs">
@@ -128,7 +124,7 @@ function LogsPanel() {
         </div>
         <div className="le-toolbar-right">
           <button className="le-download-btn">⬇</button>
-          <button className="le-export-btn">EXPORT CSV</button>
+          <button className="le-export-btn" onClick={onClearLogs}>CLEAR LOGS</button>
         </div>
       </div>
 
@@ -146,18 +142,39 @@ function LogsPanel() {
       </div>
 
       <div className="le-logs-content">
-        {LOGS.map((log, i) => (
-          <div key={i} className={`le-log-line le-log-line--${log.type.toLowerCase()}`}>
-            <span className="le-log-time">[{log.time}]</span>
-            <span className="le-log-type">[{log.type}]</span>
-            <span className="le-log-msg">{log.msg}</span>
+        {filteredLogs.length === 0 ? (
+          <div className="le-log-line le-log-line--info">
+            <span className="le-log-time">[--:--:--]</span>
+            <span className="le-log-type">[INFO]</span>
+            <span className="le-log-msg">No logs available. Waiting for events...</span>
           </div>
-        ))}
+        ) : (
+          filteredLogs.slice().reverse().map((log, i) => {
+            const typeLabel = log.severity === 'critical' ? 'CRITICAL' :
+                            log.severity === 'high' ? 'WARNING' :
+                            log.severity === 'warning' ? 'WARNING' : 'INFO'
+            
+            const isSelected = selectedLog && selectedLog.timestamp === log.timestamp
+            
+            return (
+              <div 
+                key={i} 
+                className={`le-log-line le-log-line--${typeLabel.toLowerCase()} ${isSelected ? 'le-log-line--selected' : ''}`}
+                onClick={() => onSelectLog(log)}
+                style={{ cursor: 'pointer' }}
+              >
+                <span className="le-log-time">[{log.timestamp}]</span>
+                <span className="le-log-type">[{typeLabel}]</span>
+                <span className="le-log-msg">{log.message}</span>
+              </div>
+            )
+          })
+        )}
       </div>
 
       <div className="le-logs-footer">
-        <span>LINES: 1.2M</span>
-        <span>BYTES: 120M</span>
+        <span>LINES: {logs.length}</span>
+        <span>BYTES: {Math.round(logs.length * 0.12)}K</span>
         <span>CONN: STABLE</span>
         <span className="le-footer-status">CONNECTING: STABLE</span>
       </div>
@@ -165,38 +182,61 @@ function LogsPanel() {
   )
 }
 
-function EventDetails() {
+function EventDetails({ selectedLog, onIsolateHost }) {
+  if (!selectedLog) {
+    return (
+      <div className="le-details">
+        <div className="le-details-header">
+          <span>EVENT DETAILS</span>
+          <span className="le-badge le-badge--info">NO EVENT SELECTED</span>
+        </div>
+        <div className="le-detail-section">
+          <div className="le-detail-label">SELECT A LOG</div>
+          <div className="le-detail-value">Click on a log entry to view details</div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="le-details">
       <div className="le-details-header">
         <span>EVENT DETAILS</span>
-        <span className="le-badge le-badge--danger">THREAT ACTIVE</span>
+        <span className={`le-badge le-badge--${selectedLog.severity === 'critical' ? 'danger' : 'info'}`}>
+          {selectedLog.severity?.toUpperCase() || 'INFO'}
+        </span>
       </div>
 
       <div className="le-detail-section">
         <div className="le-detail-label">EVENT ID</div>
-        <div className="le-detail-value">UUID-4829-X92-ALPH</div>
+        <div className="le-detail-value">{selectedLog.timestamp || 'N/A'}</div>
       </div>
 
       <div className="le-detail-section">
         <div className="le-detail-label">SOURCE IP</div>
-        <div className="le-detail-value">192.168.1.104</div>
+        <div className="le-detail-value">{selectedLog.ip_address || 'Unknown'}</div>
       </div>
 
       <div className="le-detail-section">
         <div className="le-detail-label">CATEGORY</div>
-        <div className="le-detail-value">BRUTEFORCE_ATTACK</div>
+        <div className="le-detail-value">{selectedLog.attack_type?.toUpperCase() || 'SYSTEM'}</div>
       </div>
 
       <div className="le-detail-section">
         <div className="le-detail-label">RAW PAYLOAD</div>
         <div className="le-detail-code">
-          &#123; "protocol": "SSHv2", "attempts": ...
+          {selectedLog.message || 'No payload data'}
         </div>
       </div>
 
       <div className="le-detail-actions">
-        <button className="le-btn le-btn--danger">ISOLATE HOST</button>
+        <button 
+          className="le-btn le-btn--danger"
+          onClick={() => onIsolateHost(selectedLog.ip_address)}
+          disabled={!selectedLog.ip_address || selectedLog.ip_address === 'system'}
+        >
+          ISOLATE HOST
+        </button>
         <button className="le-btn le-btn--secondary">DISMISS</button>
       </div>
     </div>
@@ -236,21 +276,91 @@ function SystemHealth() {
 }
 
 export default function LogsEvents({ onBack, onNavigate }) {
+  const [logs, setLogs] = useState([])
+  const [stats, setStats] = useState({})
+  const [selectedLog, setSelectedLog] = useState(null)
+
+  useEffect(() => {
+    fetchData()
+    
+    // Auto-refresh every 2 seconds for real-time logs
+    const interval = setInterval(fetchData, 2000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const fetchData = async () => {
+    try {
+      const [logsData, statsData] = await Promise.all([
+        api.getLogs(),
+        api.getDashboardStats()
+      ])
+      
+      setLogs(logsData.logs || [])
+      setStats(statsData)
+    } catch (error) {
+      console.error('Failed to fetch logs data:', error)
+    }
+  }
+
+  const handleClearLogs = async () => {
+    if (confirm('Are you sure you want to clear all logs?')) {
+      try {
+        await api.clearLogs()
+        await fetchData()
+        setSelectedLog(null)
+        alert('✅ Logs cleared successfully!')
+      } catch (error) {
+        console.error('Failed to clear logs:', error)
+        alert('❌ Failed to clear logs')
+      }
+    }
+  }
+
+  const handleSelectLog = (log) => {
+    setSelectedLog(log)
+  }
+
+  const handleIsolateHost = async (ipAddress) => {
+    if (!ipAddress || ipAddress === 'system') {
+      alert('❌ Cannot isolate system IP')
+      return
+    }
+
+    if (confirm(`Are you sure you want to isolate host ${ipAddress}?`)) {
+      try {
+        await api.blockIP(ipAddress, 'Isolated from logs panel')
+        await fetchData()
+        alert(`✅ Host ${ipAddress} has been isolated successfully!`)
+      } catch (error) {
+        console.error('Failed to isolate host:', error)
+        alert('❌ Failed to isolate host')
+      }
+    }
+  }
+
   return (
     <div className="le-root">
       <Sidebar onBack={onBack} onNavigate={onNavigate} />
       <main className="le-main">
         <Header />
         <PageTitle />
-        <StatsBar />
+        <StatsBar stats={stats} />
         
         <div className="le-content">
           <div className="le-left">
-            <LogsPanel />
+            <LogsPanel 
+              logs={logs} 
+              onClearLogs={handleClearLogs}
+              onSelectLog={handleSelectLog}
+              selectedLog={selectedLog}
+            />
           </div>
           
           <div className="le-right">
-            <EventDetails />
+            <EventDetails 
+              selectedLog={selectedLog}
+              onIsolateHost={handleIsolateHost}
+            />
             <SystemHealth />
           </div>
         </div>

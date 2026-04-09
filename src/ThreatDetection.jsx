@@ -1,31 +1,6 @@
+import { useState, useEffect } from 'react'
 import './ThreatDetection.css'
-
-const THREATS = [
-  {
-    id: 'THR-8921-X',
-    type: 'Brute Force Attempt',
-    confidence: 99,
-    severity: 'critical',
-    timestamp: '14:02:11',
-    ip: '185.192.0.41'
-  },
-  {
-    id: 'THR-7742-B',
-    type: 'Credential Stuffing',
-    confidence: 72,
-    severity: 'medium',
-    timestamp: '14:01:48',
-    ip: '16.2.198.102'
-  },
-  {
-    id: 'THR-4402-D',
-    type: 'SQL Injection Pattern',
-    confidence: 98,
-    severity: 'critical',
-    timestamp: '14:02:10',
-    ip: '93.110.4.15'
-  }
-]
+import api from './services/api'
 
 const STATS = [
   { label: 'Threat Recognition', value: '99.4%', sublabel: '4% EFFICIENCY', color: 'green' },
@@ -124,60 +99,104 @@ function EngineStatus() {
   )
 }
 
-function ThreatFeed() {
+function ThreatFeed({ threats, onRunScan, onResolve, selectedThreat, onSelectThreat }) {
+  const criticalCount = threats.filter(t => t.severity === 'critical').length
+  
   return (
     <div className="td-feed">
       <div className="td-feed-header">
         <h3>LIVE THREAT FEED</h3>
-        <span className="td-badge td-badge--critical">3 CRITICAL</span>
+        <span className="td-badge td-badge--critical">{criticalCount} CRITICAL</span>
       </div>
       
       <div className="td-threats">
-        {THREATS.map(threat => (
-          <div key={threat.id} className={`td-threat td-threat--${threat.severity}`}>
-            <div className="td-threat-icon">⚠</div>
-            <div className="td-threat-info">
-              <div className="td-threat-type">{threat.type}</div>
-              <div className="td-threat-meta">
-                <span>ID: {threat.id}</span>
-              </div>
-              <div className="td-threat-details">
-                <span>🕐 {threat.timestamp}</span>
-                <span>📍 {threat.ip}</span>
-              </div>
-            </div>
-            <div className="td-threat-confidence">
-              <div className="td-confidence-value">{threat.confidence}%</div>
-              <div className="td-confidence-label">CONFIDENCE</div>
-              <button className="td-analyze-btn">ANALYZE ›</button>
-            </div>
+        {threats.length === 0 ? (
+          <div style={{ padding: '20px', textAlign: 'center', color: '#39ff14' }}>
+            No active threats detected. System secure.
           </div>
-        ))}
+        ) : (
+          threats.map(threat => (
+            <div 
+              key={threat.threat_id} 
+              className={`td-threat td-threat--${threat.severity} ${selectedThreat?.threat_id === threat.threat_id ? 'td-threat--selected' : ''}`}
+              onClick={() => onSelectThreat(threat)}
+              style={{ cursor: 'pointer' }}
+            >
+              <div className="td-threat-icon">⚠</div>
+              <div className="td-threat-info">
+                <div className="td-threat-type">{threat.threat_type.replace(/-/g, ' ').toUpperCase()}</div>
+                <div className="td-threat-meta">
+                  <span>ID: {threat.threat_id}</span>
+                </div>
+                <div className="td-threat-details">
+                  <span>🕐 {new Date(threat.timestamp).toLocaleTimeString()}</span>
+                  <span>📍 {threat.ip_address}</span>
+                </div>
+              </div>
+              <div className="td-threat-confidence">
+                <div className="td-confidence-value">{threat.confidence || 95}%</div>
+                <div className="td-confidence-label">CONFIDENCE</div>
+                <button 
+                  className="td-analyze-btn"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onSelectThreat(threat)
+                  }}
+                >
+                  ANALYZE ›
+                </button>
+              </div>
+            </div>
+          ))
+        )}
       </div>
 
       <div className="td-export">
         <div>
-          <div className="td-export-title">Export Threat Intelligence</div>
-          <div className="td-export-desc">Generate STIX/TAXI compatible report.</div>
+          <div className="td-export-title">Run Security Scan</div>
+          <div className="td-export-desc">Detect new threats and patterns</div>
         </div>
-        <button className="td-download-btn">⬇</button>
+        <button className="td-download-btn" onClick={onRunScan}>🔍</button>
       </div>
     </div>
   )
 }
 
-function ActiveAnalysis() {
+function ActiveAnalysis({ threat, onResolve, onQuarantine }) {
+  if (!threat) {
+    return (
+      <div className="td-analysis">
+        <div className="td-analysis-header">
+          <span className="td-badge td-badge--active">SELECT A THREAT</span>
+        </div>
+        <div style={{ padding: '20px', textAlign: 'center', color: '#888' }}>
+          Click on a threat from the feed to analyze
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="td-analysis">
       <div className="td-analysis-header">
         <span className="td-badge td-badge--active">ACTIVE ANALYSIS</span>
       </div>
       
-      <div className="td-analysis-id">THR-8921-X</div>
+      <div className="td-analysis-id">{threat.threat_id}</div>
       
       <div className="td-analysis-actions">
-        <button className="td-btn td-btn--danger">TERMINATE SESSION</button>
-        <button className="td-btn td-btn--secondary">QUARANTINE</button>
+        <button 
+          className="td-btn td-btn--danger"
+          onClick={() => onResolve(threat.threat_id)}
+        >
+          RESOLVE THREAT
+        </button>
+        <button 
+          className="td-btn td-btn--secondary"
+          onClick={() => onQuarantine(threat.ip_address)}
+        >
+          QUARANTINE IP
+        </button>
       </div>
 
       <div className="td-analysis-data">
@@ -185,23 +204,23 @@ function ActiveAnalysis() {
         
         <div className="td-data-row">
           <span className="td-data-label">SOURCE IP</span>
-          <span className="td-data-value">185.122.0.41</span>
+          <span className="td-data-value">{threat.ip_address}</span>
         </div>
         <div className="td-data-row">
-          <span className="td-data-label">DESTINATION</span>
-          <span className="td-data-value">CORP-DB-03</span>
+          <span className="td-data-label">THREAT TYPE</span>
+          <span className="td-data-value">{threat.threat_type.toUpperCase()}</span>
         </div>
         <div className="td-data-row">
-          <span className="td-data-label">PROTOCOL</span>
-          <span className="td-data-value">SSH/SFTP (22)</span>
+          <span className="td-data-label">SEVERITY</span>
+          <span className="td-data-value">{threat.severity.toUpperCase()}</span>
         </div>
         <div className="td-data-row">
-          <span className="td-data-label">GEO-REGION</span>
-          <span className="td-data-value">MOSCOW, RU</span>
+          <span className="td-data-label">STATUS</span>
+          <span className="td-data-value">{threat.status.toUpperCase()}</span>
         </div>
         <div className="td-data-row">
-          <span className="td-data-label">PACKET SIZE</span>
-          <span className="td-data-value">14.2 KB (UNUSUAL)</span>
+          <span className="td-data-label">DETECTED AT</span>
+          <span className="td-data-value">{new Date(threat.timestamp).toLocaleString()}</span>
         </div>
       </div>
 
@@ -209,8 +228,8 @@ function ActiveAnalysis() {
         <div className="td-warning-icon">⚠</div>
         <div className="td-warning-title">ANOMALY WARNING</div>
         <div className="td-warning-text">
-          Sequence matches known "Cyclops" ransomware propagation pattern. 
-          Unauthorized entry attempt detected against high-value asset <strong>FIN-RECORDS-01</strong>.
+          Threat pattern detected: <strong>{threat.threat_type}</strong>. 
+          Immediate action recommended for IP <strong>{threat.ip_address}</strong>.
         </div>
       </div>
     </div>
@@ -229,22 +248,108 @@ function GeoMap() {
   )
 }
 
-function StatsBar() {
+function StatsBar({ stats }) {
   return (
     <div className="td-stats">
-      {STATS.map((stat, i) => (
-        <div key={i} className="td-stat">
-          <div className="td-stat-label">{stat.label}</div>
-          <div className="td-stat-value">{stat.value}</div>
-          {stat.sublabel && <div className="td-stat-sublabel">{stat.sublabel}</div>}
-          <div className={`td-stat-bar td-stat-bar--${stat.color}`} />
-        </div>
-      ))}
+      <div className="td-stat">
+        <div className="td-stat-label">Threat Recognition</div>
+        <div className="td-stat-value">{stats.detection_rate || '99.4%'}</div>
+        <div className="td-stat-sublabel">EFFICIENCY</div>
+        <div className="td-stat-bar td-stat-bar--green" />
+      </div>
+      <div className="td-stat">
+        <div className="td-stat-label">Avg Response Time</div>
+        <div className="td-stat-value">12ms</div>
+        <div className="td-stat-sublabel">EFFICIENCY</div>
+        <div className="td-stat-bar td-stat-bar--green" />
+      </div>
+      <div className="td-stat">
+        <div className="td-stat-label">Active Threats</div>
+        <div className="td-stat-value">{stats.total_threats || 0}</div>
+        <div className="td-stat-sublabel">DETECTED</div>
+        <div className="td-stat-bar td-stat-bar--gray" />
+      </div>
+      <div className="td-stat">
+        <div className="td-stat-label">AI Engine Load</div>
+        <div className="td-stat-value">32%</div>
+        <div className="td-stat-sublabel"></div>
+        <div className="td-stat-bar td-stat-bar--blue" />
+      </div>
     </div>
   )
 }
 
 export default function ThreatDetection({ onBack, onNavigate }) {
+  const [threats, setThreats] = useState([])
+  const [selectedThreat, setSelectedThreat] = useState(null)
+  const [stats, setStats] = useState({})
+
+  useEffect(() => {
+    fetchThreats()
+    fetchStats()
+    
+    // Auto-refresh every 3 seconds
+    const interval = setInterval(() => {
+      fetchThreats()
+      fetchStats()
+    }, 3000)
+    
+    return () => clearInterval(interval)
+  }, [])
+
+  const fetchThreats = async () => {
+    try {
+      const data = await api.getThreats()
+      setThreats(data.threats || [])
+    } catch (error) {
+      console.error('Failed to fetch threats:', error)
+    }
+  }
+
+  const fetchStats = async () => {
+    try {
+      const data = await api.getThreats()
+      setStats(data)
+    } catch (error) {
+      console.error('Failed to fetch stats:', error)
+    }
+  }
+
+  const handleRunScan = async () => {
+    try {
+      const result = await api.runSecurityScan()
+      alert(`✅ Security Scan Complete!\n\nThreats Detected: ${result.threats_detected}\nRisk Level: ${result.risk_level}\n\nRecommendations:\n${result.recommendations.join('\n')}`)
+      await fetchThreats()
+      await fetchStats()
+    } catch (error) {
+      console.error('Security scan failed:', error)
+      alert('❌ Security scan failed. Make sure the backend is running.')
+    }
+  }
+
+  const handleResolve = async (threatId) => {
+    try {
+      const result = await api.resolveThreat(threatId)
+      alert(`✅ ${result.message}`)
+      setSelectedThreat(null)
+      await fetchThreats()
+    } catch (error) {
+      console.error('Failed to resolve threat:', error)
+      alert('❌ Failed to resolve threat. Make sure the backend is running.')
+    }
+  }
+
+  const handleQuarantine = async (ipAddress) => {
+    try {
+      const result = await api.blockIP(ipAddress, 'Quarantined from threat detection')
+      alert(`✅ ${result.message}\n\nIP ${ipAddress} has been quarantined.`)
+      await fetchThreats()
+    } catch (error) {
+      console.error('Failed to quarantine IP:', error)
+      alert('❌ Failed to quarantine IP. Make sure the backend is running.')
+    }
+  }
+
   return (
     <div className="td-root">
       <Sidebar onBack={onBack} onNavigate={onNavigate} />
@@ -254,16 +359,26 @@ export default function ThreatDetection({ onBack, onNavigate }) {
         
         <div className="td-content">
           <div className="td-left">
-            <ThreatFeed />
+            <ThreatFeed 
+              threats={threats}
+              onRunScan={handleRunScan}
+              onResolve={handleResolve}
+              selectedThreat={selectedThreat}
+              onSelectThreat={setSelectedThreat}
+            />
           </div>
           
           <div className="td-right">
-            <ActiveAnalysis />
+            <ActiveAnalysis 
+              threat={selectedThreat}
+              onResolve={handleResolve}
+              onQuarantine={handleQuarantine}
+            />
             <GeoMap />
           </div>
         </div>
 
-        <StatsBar />
+        <StatsBar stats={stats} />
       </main>
     </div>
   )

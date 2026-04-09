@@ -6,6 +6,7 @@ import ThreatDetection from './ThreatDetection'
 import AttackSimulator from './AttackSimulator'
 import DefenceSystem from './DefenceSystem'
 import LogsEvents from './LogsEvents'
+import Settings from './Settings'
 
 function App() {
   const [page, setPage] = useState('landing')
@@ -28,6 +29,7 @@ function App() {
       {page === 'attack' && <AttackSimulator onBack={() => setPage('dashboard')} onNavigate={setPage} />}
       {page === 'defence' && <DefenceSystem onBack={() => setPage('dashboard')} onNavigate={setPage} />}
       {page === 'logs' && <LogsEvents onBack={() => setPage('dashboard')} onNavigate={setPage} />}
+      {page === 'settings' && <Settings onBack={() => setPage('dashboard')} onNavigate={setPage} />}
     </>
   )
 }
